@@ -49,9 +49,15 @@ export function formatHuman(result: ScanResult, ctx: ReportContext): string {
       lines.push(`    - ${prop.name}${marks.length ? `  (${marks.join(", ")})` : ""}`);
     }
     if (f.spreadCallers > 0) {
-      lines.push(
-        `  Warning: ${f.spreadCallers} caller(s) use {...spread} — listed props may be passed through.`,
-      );
+      if (f.nonSpreadCallers === 0) {
+        lines.push(
+          `  Warning: all ${f.spreadCallers} real caller(s) use {...spread} — cannot determine from explicit attributes whether these props are passed.`,
+        );
+      } else {
+        lines.push(
+          `  Note: ${f.nonSpreadCallers} caller(s) wrote attributes without these props (likely dead); ${f.spreadCallers} caller(s) use {...spread} (may pass them through).`,
+        );
+      }
     }
     lines.push("");
   }

@@ -62,13 +62,15 @@ describe("scanner", () => {
     expect(finding.unusedProps.map((p) => p.name)).not.toContain("className");
   });
 
-  it("spread: reports an unused prop and flags spreadCallers > 0", () => {
+  it("spread: reports an unused prop and splits spread vs non-spread callers", () => {
     const result = scanFixture("spread");
     expect(result.findings).toHaveLength(1);
     const finding = result.findings[0]!;
     expect(finding.component).toBe("Icon");
     expect(finding.unusedProps.map((p) => p.name)).toEqual(["size"]);
+    expect(finding.totalCallers).toBe(2);
     expect(finding.spreadCallers).toBe(1);
+    expect(finding.nonSpreadCallers).toBe(1);
   });
 
   it("children: treats children passed via JSX body as a real use", () => {
@@ -104,6 +106,18 @@ describe("scanner", () => {
   it("stories-tests: an empty ignore list makes stories real callers", () => {
     const result = scanFixture("stories-tests", { ignoreCallerPatterns: [] });
     expect(result.findings).toHaveLength(0);
+  });
+
+  it("namespaced-jsx: resolves <Card.Title> back to the Title subcomponent", () => {
+    const result = scanFixture("namespaced-jsx");
+    const titleFinding = result.findings.find((f) => f.component === "Title");
+    const bodyFinding = result.findings.find((f) => f.component === "Body");
+    expect(titleFinding, "Title should appear in findings").toBeDefined();
+    expect(bodyFinding, "Body should appear in findings").toBeDefined();
+    expect(titleFinding!.unusedProps.map((p) => p.name)).toEqual(["subtitle"]);
+    expect(bodyFinding!.unusedProps.map((p) => p.name)).toEqual(["align"]);
+    expect(titleFinding!.totalCallers).toBe(1);
+    expect(bodyFinding!.totalCallers).toBe(1);
   });
 });
 

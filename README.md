@@ -158,8 +158,11 @@ present.
 ## Known limitations
 
 - **Spread props (`{...spread}`)** — when a caller spreads, we can't
-  statically tell what's forwarded. Findings carry a `spreadCallers`
-  count; default is warn, `--error-on-spread` makes it fail.
+  statically tell what's forwarded. Each finding carries both
+  `spreadCallers` and `nonSpreadCallers` so you can triage: if any caller
+  wrote attributes explicitly *without* the unused prop, that's strong
+  evidence the prop is dead even if other callers spread. `--error-on-spread`
+  fails the run when any finding has spread callers.
 - **Dynamic JSX** — `React.createElement(...)` and components rendered via
   a variable (`const C = condition ? A : B; <C />`) aren't traced.
 - **Prop flow through helpers / HOCs** — if a wrapper function receives

@@ -28,10 +28,16 @@ export interface Finding {
   unusedProps: UnusedProp[];
   /** Real callers considered when computing unused-ness. */
   totalCallers: number;
-  /** Callers excluded by `ignoreCallerPatterns`. */
-  ignoredCallers: number;
+  /**
+   * Real callers who did NOT use `{...spread}`. These callers wrote attributes
+   * explicitly, so their omission of the unused props is strong evidence
+   * that those props are dead.
+   */
+  nonSpreadCallers: number;
   /** Real callers using `{...spread}` — listed props may be passed via the spread. */
   spreadCallers: number;
+  /** Callers excluded by `ignoreCallerPatterns`. */
+  ignoredCallers: number;
   notes: string[];
 }
 

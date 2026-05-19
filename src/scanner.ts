@@ -351,6 +351,18 @@ export function scan(opts: ScanOptions): ScanResult {
     };
     components.push(component);
     componentsByDeclKey.set(declKey(decl), component);
+    // Also register under the initializer's key. For `const Title = (props) => ...`,
+    // a JSX usage like `<Card.Title>` resolves through the function value's
+    // type symbol, which points at the ArrowFunction rather than at the
+    // outer VariableDeclaration. For forwardRef wrappers, register both
+    // the outer CallExpression and its inner function argument.
+    if (initializer && initializer !== decl) {
+      componentsByDeclKey.set(declKey(initializer), component);
+      if (initializer.isKind(SyntaxKind.CallExpression)) {
+        const inner = initializer.getArguments()[0];
+        if (inner) componentsByDeclKey.set(declKey(inner), component);
+      }
+    }
   }
 
   function collectOwnProps(
@@ -452,11 +464,13 @@ export function scan(opts: ScanOptions): ScanResult {
   }
 
   // Filter to components that actually declare at least one own prop, and
-  // drop the others from the lookup map so JSX scanning skips them.
+  // drop the others from the lookup map so JSX scanning skips them. The map
+  // may have multiple keys per Component (initializer aliases), so filter
+  // by Component identity, not by primary decl key.
   const candidates = components.filter((c) => c.ownProps.size > 0);
-  const candidateKeys = new Set(candidates.map((c) => declKey(c.decl)));
-  for (const key of [...componentsByDeclKey.keys()]) {
-    if (!candidateKeys.has(key)) componentsByDeclKey.delete(key);
+  const candidateSet = new Set<Component>(candidates);
+  for (const [key, comp] of [...componentsByDeclKey.entries()]) {
+    if (!candidateSet.has(comp)) componentsByDeclKey.delete(key);
   }
 
   // ---- Pass 2: scan JSX usages ----
@@ -478,19 +492,34 @@ export function scan(opts: ScanOptions): ScanResult {
       }
 
       const tagNode = node.getTagNameNode();
-      const symbol = tagNode.getSymbol();
-      if (!symbol) return;
+      // For `<Foo>` the tag symbol points directly at the Foo variable.
+      // For `<Card.Title>` the tag symbol is the synthetic `Title` property
+      // on the Card object — which doesn't point back to the original
+      // `const Title = ...` declaration. Also resolve via the tag's *type*
+      // symbol, which DOES resolve back through the shorthand assignment.
+      const tagSymbol = tagNode.getSymbol();
+      let typeSymbol: TsmSymbol | undefined;
+      try {
+        typeSymbol = tagNode.getType().getSymbol();
+      } catch {
+        // getType() can throw on some malformed nodes; ignore.
+      }
+      const candidateSymbols = [tagSymbol, typeSymbol].filter(
+        (s): s is TsmSymbol => s !== undefined,
+      );
+      if (candidateSymbols.length === 0) return;
 
       let matched: Component | undefined;
-      for (const sym of collectSymbolChain(symbol)) {
-        for (const decl of sym.getDeclarations()) {
-          const c = componentsByDeclKey.get(declKey(decl));
-          if (c) {
-            matched = c;
-            break;
+      outer: for (const candidate of candidateSymbols) {
+        for (const sym of collectSymbolChain(candidate)) {
+          for (const decl of sym.getDeclarations()) {
+            const c = componentsByDeclKey.get(declKey(decl));
+            if (c) {
+              matched = c;
+              break outer;
+            }
           }
         }
-        if (matched) break;
       }
       if (!matched) return;
 
@@ -585,6 +614,7 @@ export function scan(opts: ScanOptions): ScanResult {
     if (unused.length === 0) continue;
 
     const spreadCallers = consideredUsages.filter((u) => u.hasSpread).length;
+    const nonSpreadCallers = consideredUsages.length - spreadCallers;
     const ignoredCallers = allUsages.filter((u) => u.isIgnored).length;
 
     findings.push({
@@ -593,8 +623,9 @@ export function scan(opts: ScanOptions): ScanResult {
       line: component.line,
       unusedProps: unused,
       totalCallers: consideredUsages.length,
-      ignoredCallers,
+      nonSpreadCallers,
       spreadCallers,
+      ignoredCallers,
       notes: component.notes,
     });
   }
