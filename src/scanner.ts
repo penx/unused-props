@@ -48,18 +48,18 @@ interface Usage {
   isIgnored: boolean;
 }
 
-function extractAttrValue(attr: Node): AttrValue {
-  if (!attr.isKind(SyntaxKind.JsxAttribute)) return DYNAMIC;
+function extractAttrValues(attr: Node): AttrValue[] {
+  if (!attr.isKind(SyntaxKind.JsxAttribute)) return [DYNAMIC];
   const initializer = attr.getInitializer();
   // Shorthand <Foo bar /> — no initializer means `bar={true}`.
-  if (!initializer) return true;
+  if (!initializer) return [true];
   if (initializer.isKind(SyntaxKind.StringLiteral)) {
-    return initializer.getLiteralValue();
+    return [initializer.getLiteralValue()];
   }
   if (initializer.isKind(SyntaxKind.JsxExpression)) {
-    return literalFromExpression(initializer.getExpression());
+    return literalsFromExpression(initializer.getExpression());
   }
-  return DYNAMIC;
+  return [DYNAMIC];
 }
 
 const declKey = (decl: Node): string =>
@@ -239,6 +239,83 @@ function literalFromExpression(node: Node | undefined): CandidateValue | typeof 
     // Type resolution can throw on some malformed AST nodes; ignore.
   }
   return DYNAMIC;
+}
+
+/**
+ * Resolves a JSX-expression to the set of possible runtime literal values.
+ *
+ * Returns at most one value for direct literals (handled by
+ * `literalFromExpression`). For ternaries, `||`, and `??`, recurses into
+ * each branch and unions the results. For an expression whose type is a
+ * union of literal/null/undefined members (e.g. a variable typed
+ * `"a" | "b"`), returns every member of the union — runtime value could be
+ * any of them, so for unused-value analysis we treat all as "possibly
+ * passed."
+ *
+ * Returns `[DYNAMIC]` when the expression cannot be statically narrowed.
+ * The `visited` set guards against recursion through circular references.
+ */
+function literalsFromExpression(
+  node: Node | undefined,
+  visited: Set<Node> = new Set(),
+): AttrValue[] {
+  if (!node) return [DYNAMIC];
+  if (visited.has(node)) return [DYNAMIC];
+  visited.add(node);
+
+  // Try the single-value path first (covers direct literals, Size.S,
+  // `"x" as const`, and most const-with-narrow-type cases).
+  const single = literalFromExpression(node);
+  if (single !== DYNAMIC) return [single];
+
+  // Ternary: `cond ? a : b`
+  if (node.isKind(SyntaxKind.ConditionalExpression)) {
+    return [
+      ...literalsFromExpression(node.getWhenTrue(), visited),
+      ...literalsFromExpression(node.getWhenFalse(), visited),
+    ];
+  }
+
+  // `||` and `??` — value is either left or right.
+  if (node.isKind(SyntaxKind.BinaryExpression)) {
+    const op = node.getOperatorToken().getKind();
+    if (op === SyntaxKind.BarBarToken || op === SyntaxKind.QuestionQuestionToken) {
+      return [
+        ...literalsFromExpression(node.getLeft(), visited),
+        ...literalsFromExpression(node.getRight(), visited),
+      ];
+    }
+  }
+
+  // Fall back: if the expression's type is a union of literal/null/undefined
+  // members, return each as a possible value. Catches `<Foo prop={x} />`
+  // where `x: "a" | "b"`.
+  try {
+    const type = node.getType();
+    if (type.isUnion()) {
+      const values: AttrValue[] = [];
+      let anyNonLiteral = false;
+      for (const m of type.getUnionTypes()) {
+        if (m.isStringLiteral() || m.isNumberLiteral()) {
+          values.push(m.getLiteralValue() as string | number);
+        } else if (m.isBooleanLiteral()) {
+          values.push(m.getText() === "true");
+        } else if (m.isUndefined()) {
+          values.push(undefined);
+        } else if (m.isNull()) {
+          values.push(null);
+        } else {
+          anyNonLiteral = true;
+          break;
+        }
+      }
+      if (!anyNonLiteral && values.length > 0) return values;
+    }
+  } catch {
+    // ignore
+  }
+
+  return [DYNAMIC];
 }
 
 function extractDefaultsFromFunction(fn: Node): Map<string, CandidateValue> {
@@ -530,10 +607,10 @@ export function scan(opts: ScanOptions): ScanResult {
           hasSpread = true;
         } else if (attr.isKind(SyntaxKind.JsxAttribute)) {
           const name = attr.getNameNode().getText();
-          const value = extractAttrValue(attr);
+          const values = extractAttrValues(attr);
           const existing = attributes.get(name);
-          if (existing) existing.push(value);
-          else attributes.set(name, [value]);
+          if (existing) existing.push(...values);
+          else attributes.set(name, [...values]);
         }
       }
 

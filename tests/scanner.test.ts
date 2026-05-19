@@ -181,6 +181,32 @@ describe("unused values", () => {
     expect(new Set(v.unused)).toEqual(new Set(["info", "warn"]));
   });
 
+  it("ternary-value: both branches of `cond ? a : b` count as passed", () => {
+    const result = scanFixture("ternary-value");
+    // Both "primary" and "secondary" resolved, neither is unused.
+    expect(result.unusedValues).toHaveLength(0);
+  });
+
+  it("nullish-coalesce: both sides of `x ?? y` count as passed", () => {
+    const result = scanFixture("nullish-coalesce");
+    expect(result.unusedValues).toHaveLength(1);
+    const v = result.unusedValues[0]!;
+    expect(v.prop).toBe("tone");
+    // "warn" from left side, "info" from right side; "error" remains unused.
+    expect(v.unused).toEqual(["error"]);
+    expect(v.hasDynamicCallers).toBe(false);
+  });
+
+  it("union-typed-variable: variable typed as union of literals resolves to all members", () => {
+    const result = scanFixture("union-typed-variable");
+    expect(result.unusedValues).toHaveLength(1);
+    const v = result.unusedValues[0]!;
+    expect(v.prop).toBe("variant");
+    // `computed: "info" | "warn"` covers both; "error" remains unused.
+    expect(v.unused).toEqual(["error"]);
+    expect(v.hasDynamicCallers).toBe(false);
+  });
+
   it("nullable-union: null and undefined are first-class candidates", () => {
     const result = scanFixture("nullable-union");
     expect(result.unusedValues).toHaveLength(1);
