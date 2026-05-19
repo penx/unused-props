@@ -1,0 +1,163 @@
+# unused-props
+
+> Find React components whose declared props no caller ever passes.
+
+Static analysis only — no runtime, no React import, no build step. Walks a
+TypeScript+React codebase with [ts-morph], enumerates each component's own
+declared props (skipping members inherited from `extends` clauses and from
+types declared outside your source directory), then scans every JSX usage to
+see which props are actually passed. Anything left over is reported.
+
+## Usage
+
+```sh
+unused-props ./src --tsconfig ./tsconfig.json
+```
+
+```
+Scanned 48 components with declared own props.
+Found 2 component(s) with at least one prop never passed by a caller (excluding ignored callers).
+
+src/components/Button.tsx:12  Button
+  4 caller(s)
+    - variant  (optional)
+
+src/components/Card.tsx:8  Card
+  3 caller(s), 1 with {...spread}
+    - elevation  (optional)
+  Warning: 1 caller(s) use {...spread} — listed props may be passed through.
+
+Full JSON report: unused-props.report.json
+```
+
+Pipe-friendly:
+
+```sh
+unused-props ./src --no-report --json-only | jq '.findings[] | .component'
+```
+
+CI use — fail the build on any finding, treat spread callers as errors:
+
+```sh
+unused-props ./src --error-on-spread
+```
+
+## Install
+
+```sh
+pnpm add -D unused-props
+# or
+npm install --save-dev unused-props
+```
+
+Requires Node ≥ 20.
+
+## API
+
+### CLI
+
+```
+unused-props <src-dir> [options]
+```
+
+| Flag                          | Default                                                             | Notes                                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `-t, --tsconfig <path>`       | `tsconfig.json`                                                     | Used to load the project's source set.                                                                                                 |
+| `-r, --report <path>`         | `unused-props.report.json`                                          | Write the full JSON report to this path.                                                                                               |
+| `--no-report`                 | —                                                                   | Skip writing the report. With `--json-only`, JSON is printed to stdout instead.                                                        |
+| `--ignore-callers <glob...>`  | `**/*.stories.{ts,tsx}`, `**/*.test.{ts,tsx}`, `**/*.spec.{ts,tsx}` | [picomatch] globs for files whose JSX usages should NOT count as real callers. Matched against the path relative to `<src-dir>`.       |
+| `--include-ignored`           | `false`                                                             | Count ignored callers as real.                                                                                                         |
+| `--json-only`                 | `false`                                                             | Suppress human-readable stdout output.                                                                                                 |
+| `--error-on-spread`           | `false`                                                             | Exit with code 2 if any finding has callers using `{...spread}`.                                                                       |
+
+Exit codes: `0` no findings · `1` findings · `2` invalid args or
+`--error-on-spread` triggered.
+
+Argument parsing is provided by [commander].
+
+### Programmatic
+
+```ts
+import { scan, type ScanOptions, type ScanResult } from "unused-props";
+
+declare function scan(opts: ScanOptions): ScanResult;
+
+interface ScanOptions {
+  projectRoot: string;            // file paths in findings are relative to this
+  srcDir: string;                 // absolute path to your source root
+  tsconfigPath: string;           // absolute path to the tsconfig used by ts-morph
+  ignoreCallerPatterns: string[]; // picomatch globs; matched relative to srcDir
+  includeIgnored: boolean;        // treat ignored callers as real
+}
+```
+
+Example:
+
+```ts
+import { scan } from "unused-props";
+
+const result = scan({
+  projectRoot: process.cwd(),
+  srcDir: "/abs/path/to/src",
+  tsconfigPath: "/abs/path/to/tsconfig.json",
+  ignoreCallerPatterns: ["**/*.stories.{ts,tsx}", "**/*.test.{ts,tsx}"],
+  includeIgnored: false,
+});
+
+for (const f of result.findings) {
+  console.log(f.component, f.unusedProps.map((p) => p.name));
+}
+```
+
+## What counts as an "own" prop?
+
+The tool reports only props you declared yourself. Members that flow in via
+type composition are treated as inherited and skipped:
+
+- **Interface with `extends`** — only direct members of the interface are
+  reported. Anything from the parent (e.g. `extends HTMLAttributes<...>`)
+  is skipped.
+- **Type alias intersection** — `type Foo = { ... } & Bar`. Members of the
+  inline `{ ... }` are own; members of any referenced `Bar` are skipped.
+- **Type references outside your `<src-dir>`** — skipped entirely. This is
+  why `React.HTMLAttributes`, MUI props, etc. don't appear in findings.
+
+Move a prop into the child interface or the inline literal to monitor it.
+
+## Known limitations
+
+- **Spread props (`{...spread}`)** — when a caller spreads, we can't
+  statically tell what's forwarded. Findings carry a `spreadCallers`
+  count; default is warn, `--error-on-spread` makes it fail.
+- **Dynamic JSX** — `React.createElement(...)` and components rendered via
+  a variable (`const C = condition ? A : B; <C />`) aren't traced.
+- **Prop flow through helpers / HOCs** — if a wrapper function receives
+  props and forwards them to the real component, the wrapper isn't JSX so
+  it doesn't count as a caller.
+- **Generic components** — type parameters may not resolve to a concrete
+  set of props; coverage may be partial.
+- **Components without an explicit prop type annotation** — skipped; we
+  can't enumerate props from inference alone.
+- **Components only used by ignored callers** — skipped. Use [knip] or
+  similar to find truly unused components.
+
+## Development
+
+```sh
+pnpm install
+pnpm test       # vitest run
+pnpm typecheck  # tsc --noEmit across src + tests
+pnpm build      # compile to dist/
+```
+
+Fixtures live in `tests/fixtures/`, each a minimal TS+React project
+exercising one scenario.
+
+## License
+
+MIT
+
+[ts-morph]: https://ts-morph.com/
+[commander]: https://github.com/tj/commander.js
+[picomatch]: https://github.com/micromatch/picomatch
+[knip]: https://knip.dev/
