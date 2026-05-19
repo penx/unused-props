@@ -156,6 +156,29 @@ pnpm build      # compile to dist/
 Fixtures live in `tests/fixtures/`, each a minimal TS+React project
 exercising one scenario.
 
+## Versioning
+
+This repo uses [Changesets] to manage versions. **Any change that affects
+published behaviour requires a changeset**, declaring the bump level:
+
+```sh
+pnpm changeset
+```
+
+Pick:
+
+- `patch` — bug fixes and internal-only refactors.
+- `minor` — additive features (new flags, new optional fields).
+- `major` — breaking changes (removed/renamed CLI flags, `ScanOptions`
+  field changes, JSON report schema changes).
+
+Changesets accumulate in `.changeset/` and are consumed at release time:
+
+```sh
+pnpm changeset version   # bumps package.json + writes CHANGELOG.md
+pnpm changeset publish   # publishes to npm (runs prepublishOnly → build)
+```
+
 ## License
 
 MIT
@@ -164,3 +187,4 @@ MIT
 [commander]: https://github.com/tj/commander.js
 [picomatch]: https://github.com/micromatch/picomatch
 [knip]: https://knip.dev/
+[Changesets]: https://github.com/changesets/changesets
