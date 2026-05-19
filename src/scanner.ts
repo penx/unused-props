@@ -318,9 +318,7 @@ export function scan(opts: ScanOptions): ScanResult {
 
   for (const component of candidates) {
     const allUsages = usagesByComponent.get(component) ?? [];
-    const consideredUsages = opts.includeIgnored
-      ? allUsages
-      : allUsages.filter((u) => !u.isIgnored);
+    const consideredUsages = allUsages.filter((u) => !u.isIgnored);
 
     if (consideredUsages.length === 0) {
       // Component is unused (or only used by ignored callers). Skip — knip
@@ -389,7 +387,6 @@ export function scan(opts: ScanOptions): ScanResult {
     componentsScanned: candidates.length,
     findings,
     options: {
-      includeIgnored: opts.includeIgnored,
       ignoreCallerPatterns: opts.ignoreCallerPatterns,
     },
   };

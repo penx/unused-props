@@ -11,7 +11,6 @@ interface CliOptions {
   tsconfig: string;
   report: string | false;
   ignoreCallers: string[];
-  includeIgnored: boolean;
   jsonOnly: boolean;
   errorOnSpread: boolean;
 }
@@ -42,11 +41,6 @@ program
     DEFAULT_IGNORE_PATTERNS,
   )
   .option(
-    "--include-ignored",
-    "count ignored callers as real callers",
-    false,
-  )
-  .option(
     "--json-only",
     "suppress human-readable stdout output",
     false,
@@ -75,7 +69,6 @@ program
       srcDir,
       tsconfigPath,
       ignoreCallerPatterns: raw.ignoreCallers,
-      includeIgnored: raw.includeIgnored,
     });
 
     let reportRelativePath: string | undefined;
@@ -88,10 +81,7 @@ program
 
     if (!raw.jsonOnly) {
       process.stdout.write(
-        formatHuman(result, {
-          reportPath: reportRelativePath,
-          includeIgnored: raw.includeIgnored,
-        }) + "\n",
+        formatHuman(result, { reportPath: reportRelativePath }) + "\n",
       );
     } else if (raw.report === false) {
       // No file, --json-only: emit JSON to stdout so callers can pipe it.

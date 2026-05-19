@@ -11,8 +11,6 @@ export interface ScanOptions {
    * Defaults applied at the CLI layer, not here.
    */
   ignoreCallerPatterns: string[];
-  /** Treat ignored callers as real callers. */
-  includeIgnored: boolean;
 }
 
 export interface UnusedProp {
@@ -30,7 +28,7 @@ export interface Finding {
   unusedProps: UnusedProp[];
   /** Real callers considered when computing unused-ness. */
   totalCallers: number;
-  /** Callers excluded by `ignoreCallerPatterns` (unless includeIgnored). */
+  /** Callers excluded by `ignoreCallerPatterns`. */
   ignoredCallers: number;
   /** Real callers using `{...spread}` — listed props may be passed via the spread. */
   spreadCallers: number;
@@ -43,7 +41,6 @@ export interface ScanResult {
   findings: Finding[];
   /** Echo of the relevant options, useful for serialising into reports. */
   options: {
-    includeIgnored: boolean;
     ignoreCallerPatterns: string[];
   };
 }

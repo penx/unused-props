@@ -68,8 +68,7 @@ unused-props <src-dir> [options]
 | `-t, --tsconfig <path>`       | `tsconfig.json`                                                     | Used to load the project's source set.                                                                                                 |
 | `-r, --report <path>`         | `unused-props.report.json`                                          | Write the full JSON report to this path.                                                                                               |
 | `--no-report`                 | —                                                                   | Skip writing the report. With `--json-only`, JSON is printed to stdout instead.                                                        |
-| `--ignore-callers <glob...>`  | `**/*.stories.{ts,tsx}`, `**/*.test.{ts,tsx}`, `**/*.spec.{ts,tsx}` | [picomatch] globs for files whose JSX usages should NOT count as real callers. Matched against the path relative to `<src-dir>`.       |
-| `--include-ignored`           | `false`                                                             | Count ignored callers as real.                                                                                                         |
+| `--ignore-callers <glob...>`  | `**/*.stories.{ts,tsx}`, `**/*.test.{ts,tsx}`, `**/*.spec.{ts,tsx}` | [picomatch] globs for files whose JSX usages should NOT count as real callers. Matched against the path relative to `<src-dir>`. Pass your own patterns to override; pass an unsatisfiable glob (e.g. `__never__`) to count every caller. |
 | `--json-only`                 | `false`                                                             | Suppress human-readable stdout output.                                                                                                 |
 | `--error-on-spread`           | `false`                                                             | Exit with code 2 if any finding has callers using `{...spread}`.                                                                       |
 
@@ -90,7 +89,6 @@ interface ScanOptions {
   srcDir: string;                 // absolute path to your source root
   tsconfigPath: string;           // absolute path to the tsconfig used by ts-morph
   ignoreCallerPatterns: string[]; // picomatch globs; matched relative to srcDir
-  includeIgnored: boolean;        // treat ignored callers as real
 }
 ```
 
@@ -104,7 +102,6 @@ const result = scan({
   srcDir: "/abs/path/to/src",
   tsconfigPath: "/abs/path/to/tsconfig.json",
   ignoreCallerPatterns: ["**/*.stories.{ts,tsx}", "**/*.test.{ts,tsx}"],
-  includeIgnored: false,
 });
 
 for (const f of result.findings) {

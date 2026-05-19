@@ -69,12 +69,6 @@ describe("cli", () => {
     expect(res.status).toBe(1);
   });
 
-  it("--include-ignored makes the stories fixture clean", () => {
-    const res = runCli("stories-tests", ["--include-ignored"]);
-    expect(res.status).toBe(0);
-    expect(res.report!.componentsWithUnusedProps).toBe(0);
-  });
-
   it("--no-report skips writing the report file", () => {
     const fixture = path.resolve(__dirname, "fixtures", "basic");
     const res = spawnSync(

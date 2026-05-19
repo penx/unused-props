@@ -2,14 +2,12 @@ import type { Finding, ScanResult } from "./types.js";
 
 export interface ReportContext {
   reportPath: string | undefined;
-  includeIgnored: boolean;
 }
 
 export function formatJson(result: ScanResult): string {
   return JSON.stringify(
     {
       generatedAt: new Date().toISOString(),
-      includeIgnored: result.options.includeIgnored,
       ignoreCallerPatterns: result.options.ignoreCallerPatterns,
       componentsScanned: result.componentsScanned,
       componentsWithUnusedProps: result.findings.length,
@@ -27,9 +25,7 @@ export function formatHuman(result: ScanResult, ctx: ReportContext): string {
   lines.push("");
   lines.push(`Scanned ${componentsScanned} components with declared own props.`);
   lines.push(
-    `Found ${findings.length} component(s) with at least one prop never passed by a caller${
-      ctx.includeIgnored ? " (including ignored callers)" : " (excluding ignored callers)"
-    }.`,
+    `Found ${findings.length} component(s) with at least one prop never passed by a caller (excluding ignored callers).`,
   );
   lines.push("");
 

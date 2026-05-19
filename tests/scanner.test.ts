@@ -17,7 +17,6 @@ function scanFixture(name: string, overrides: Partial<ScanOptions> = {}) {
     srcDir: path.join(root, "src"),
     tsconfigPath: path.join(root, "tsconfig.json"),
     ignoreCallerPatterns: DEFAULT_IGNORES,
-    includeIgnored: false,
     ...overrides,
   });
 }
@@ -102,13 +101,7 @@ describe("scanner", () => {
     expect(finding.ignoredCallers).toBe(1);
   });
 
-  it("stories-tests: --include-ignored counts story callers as real", () => {
-    const result = scanFixture("stories-tests", { includeIgnored: true });
-    expect(result.findings).toHaveLength(0);
-  });
-
-  it("stories-tests: a custom ignore pattern can include stories as real callers", () => {
-    // Empty ignore list = nothing is ignored.
+  it("stories-tests: an empty ignore list makes stories real callers", () => {
     const result = scanFixture("stories-tests", { ignoreCallerPatterns: [] });
     expect(result.findings).toHaveLength(0);
   });
