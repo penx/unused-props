@@ -1,12 +1,15 @@
 # unused-props
 
-> Find React components whose declared props no caller ever passes.
+> Analyse a TypeScript+React codebase. Find every component prop, find every
+> JSX usage, and report any prop that no caller passes.
 
-Static analysis only — no runtime, no React import, no build step. Walks a
-TypeScript+React codebase with [ts-morph], enumerates each component's own
-declared props (skipping members inherited from `extends` clauses and from
-types declared outside your source directory), then scans every JSX usage to
-see which props are actually passed. Anything left over is reported.
+## How?
+
+It parses your TypeScript source with [ts-morph], enumerates each
+component's own declared props (skipping members inherited from `extends`
+clauses and from types declared outside your source directory), then scans
+every JSX usage to see which props are actually passed. Anything left over
+is reported.
 
 ## Usage
 
