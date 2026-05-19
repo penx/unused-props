@@ -201,12 +201,17 @@ published behaviour requires a changeset**, declaring the bump level:
 pnpm changeset
 ```
 
-Pick:
+Pick (**while on 0.x**):
 
 - `patch` — bug fixes and internal-only refactors.
-- `minor` — additive features (new flags, new optional fields).
-- `major` — breaking changes (removed/renamed CLI flags, `ScanOptions`
-  field changes, JSON report schema changes).
+- `minor` — additive features **and breaking changes**.
+- `major` — avoid. Changesets jumps any `major` change on a pre-1.0
+  package straight to `1.0.0`. Pre-1.0 convention is to treat everything
+  as potentially breaking; record breaking changes as `minor` until we
+  intentionally cut 1.0.
+
+Once at 1.0+, switch to standard semver: `minor` for additive, `major`
+for breaking.
 
 Changesets accumulate in `.changeset/` and are consumed at release time:
 
