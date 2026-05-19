@@ -1,5 +1,47 @@
 # unused-props
 
+## 0.3.0
+
+### Minor Changes
+
+- 5942a4b: Resolve more JSX expressions to literal values, reducing false
+  `hasDynamicCallers` flags on common React patterns.
+
+  Previously the scanner only resolved single-literal expressions (`"a"`,
+  `Size.S`, `"x" as const`). Now it also handles:
+
+  - **Ternary**: `<Foo prop={cond ? "a" : "b"} />` — both branches count
+    as passed.
+  - **Nullish coalescing and logical OR**: `<Foo prop={x ?? "default"} />`
+    and `<Foo prop={x || "default"} />` — both sides count as passed.
+  - **Variables typed as union of literals**: `<Foo prop={x} />` where
+    `x: "a" | "b"` — every member of the union counts as passed.
+
+  Concretely, for a prop typed `"info" | "warn" | "error"`, a caller doing
+  `<Foo tone={isErr ? "error" : "info"} />` will only leave `"warn"` as
+  unused — previously every value would be reported with a "dynamic"
+  warning. Truly unresolvable expressions (function calls returning
+  `string`, `any` casts) still mark the finding as dynamic.
+
+- 28a8f8e: Add redundant-defaults analysis.
+
+  For each component prop with a destructuring default (`{ prefix =
+"Hello, " }`), the scanner now reports the default as redundant when no
+  real caller overrides it — every caller either omits the prop or passes
+  the default value explicitly. Suggests the prop can be removed or its
+  default dropped.
+
+  The analysis only fires when at least one caller exercises the default
+  (omits or passes it); fully unused props are already covered by the
+  existing analysis and are skipped here to avoid duplication.
+
+  New API:
+
+  - `ScanResult.redundantDefaults: RedundantDefaultFinding[]`
+  - JSON report gains `redundantDefaults` and `componentsWithRedundantDefaults`
+  - CLI flag `--error-on-redundant-defaults` escalates exit code to 1 when
+    any are found (default: informational only)
+
 ## 0.2.0
 
 ### Major Changes
@@ -20,7 +62,7 @@
 
 ### Minor Changes
 
-- cc8451b: Two improvements based on user feedback:
+- 1d938f1: Two improvements based on user feedback:
 
   **Spread triage.** Findings now expose `nonSpreadCallers` alongside the
   existing `spreadCallers`. When some real callers wrote attributes
@@ -45,7 +87,7 @@
   props are correctly analysed. Previously these usages were silently
   ignored.
 
-- 7af0a22: Add unused prop values analysis.
+- c95214c: Add unused prop values analysis.
 
   For every prop whose type is a string/number literal union, `boolean`, or
   a TS enum, the scanner now reports declared values that no real caller
