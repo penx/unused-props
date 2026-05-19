@@ -1,17 +1,27 @@
-import type { Finding, ScanResult } from "./types.js";
+import type {
+  Finding,
+  LiteralValue,
+  ScanResult,
+  UnusedValuesFinding,
+} from "./types.js";
 
 export interface ReportContext {
   reportPath: string | undefined;
 }
 
 export function formatJson(result: ScanResult): string {
+  const componentsWithUnusedValues = new Set(
+    result.unusedValues.map((u) => `${u.filePath}:${u.line}`),
+  ).size;
   return JSON.stringify(
     {
       generatedAt: new Date().toISOString(),
       ignoreCallerPatterns: result.options.ignoreCallerPatterns,
       componentsScanned: result.componentsScanned,
       componentsWithUnusedProps: result.findings.length,
+      componentsWithUnusedValues,
       findings: result.findings,
+      unusedValues: result.unusedValues,
     },
     null,
     2,
@@ -19,7 +29,7 @@ export function formatJson(result: ScanResult): string {
 }
 
 export function formatHuman(result: ScanResult, ctx: ReportContext): string {
-  const { findings, componentsScanned } = result;
+  const { findings, unusedValues, componentsScanned } = result;
   const lines: string[] = [];
 
   lines.push("");
@@ -46,6 +56,31 @@ export function formatHuman(result: ScanResult, ctx: ReportContext): string {
     lines.push("");
   }
 
+  if (unusedValues.length > 0) {
+    lines.push("");
+    lines.push(`Unused prop values (informational by default):`);
+    lines.push("");
+    for (const v of unusedValues) {
+      lines.push(`${v.filePath}:${v.line}  ${v.component}`);
+      lines.push(`  prop "${v.prop}": ${v.declType}`);
+      lines.push(`    unused: ${formatValueList(v.unused, v.hasUnusedUndefined)}`);
+      if (v.defaultValue !== undefined) {
+        lines.push(`    (default ${formatValue(v.defaultValue)} treated as passed)`);
+      }
+      if (v.hasDynamicCallers) {
+        lines.push(
+          `    Warning: caller(s) pass dynamic expressions for this prop — listed values may be passed.`,
+        );
+      }
+      if (v.hasSpreadCallers) {
+        lines.push(
+          `    Warning: caller(s) use {...spread} on this component — values may be passed through.`,
+        );
+      }
+      lines.push("");
+    }
+  }
+
   if (ctx.reportPath) {
     lines.push(`Full JSON report: ${ctx.reportPath}`);
   }
@@ -61,6 +96,24 @@ function describeCallers(f: Finding): string {
   return parts.join(", ");
 }
 
+function formatValue(v: LiteralValue): string {
+  if (v === null) return "null";
+  if (typeof v === "string") return JSON.stringify(v);
+  return String(v);
+}
+
+function formatValueList(values: LiteralValue[], includeUndefined: boolean): string {
+  const parts = values.map(formatValue);
+  if (includeUndefined) parts.push("undefined");
+  return parts.join(", ");
+}
+
 export function anyFindingHasSpread(result: ScanResult): boolean {
   return result.findings.some((f) => f.spreadCallers > 0);
 }
+
+export function hasUnusedValues(result: ScanResult): boolean {
+  return result.unusedValues.length > 0;
+}
+
+export type { UnusedValuesFinding };

@@ -35,10 +35,44 @@ export interface Finding {
   notes: string[];
 }
 
+/**
+ * A literal value declared for or passed to a value-bearing prop. `undefined`
+ * is tracked via separate boolean flags on the finding because
+ * `JSON.stringify` drops `undefined` from arrays.
+ */
+export type LiteralValue = string | number | boolean | null;
+
+export interface UnusedValuesFinding {
+  component: string;
+  /** Path relative to `projectRoot`. */
+  filePath: string;
+  line: number;
+  prop: string;
+  /** Declared type text, e.g. `'"primary" | "secondary"'`. */
+  declType: string;
+  typeKind: "literal-union" | "boolean" | "enum";
+  /** Candidate values from the type (excludes undefined; see flag below). */
+  declared: LiteralValue[];
+  /** Subset of `declared` that no real caller passes. */
+  unused: LiteralValue[];
+  /** True when `undefined` is one of the candidate values for this prop. */
+  hasUndefinedCandidate: boolean;
+  /** True when `undefined` is among the unused candidates. */
+  hasUnusedUndefined: boolean;
+  /** Destructuring default for this prop, if any. */
+  defaultValue?: LiteralValue;
+  /** Any real caller passed an unresolvable expression (`{x}`) for this prop. */
+  hasDynamicCallers: boolean;
+  /** Any real caller used {...spread} on this component. */
+  hasSpreadCallers: boolean;
+}
+
 export interface ScanResult {
   /** Number of components inspected (had at least one own prop). */
   componentsScanned: number;
   findings: Finding[];
+  /** Per-prop findings for value-bearing prop types with unused values. */
+  unusedValues: UnusedValuesFinding[];
   /** Echo of the relevant options, useful for serialising into reports. */
   options: {
     ignoreCallerPatterns: string[];

@@ -91,4 +91,16 @@ describe("cli", () => {
     expect(res.status).toBe(2);
     expect(res.stderr).toContain("src-dir not found");
   });
+
+  it("unused values are reported but do not change exit code by default", () => {
+    const res = runCli("string-union");
+    expect(res.status).toBe(0);
+    expect(res.report!.componentsWithUnusedProps).toBe(0);
+    expect(res.report!.componentsWithUnusedValues).toBe(1);
+  });
+
+  it("--error-on-unused-values escalates exit code to 1", () => {
+    const res = runCli("string-union", ["--error-on-unused-values"]);
+    expect(res.status).toBe(1);
+  });
 });

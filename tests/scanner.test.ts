@@ -106,3 +106,85 @@ describe("scanner", () => {
     expect(result.findings).toHaveLength(0);
   });
 });
+
+describe("unused values", () => {
+  it("string-union: reports unused literal values", () => {
+    const result = scanFixture("string-union");
+    expect(result.unusedValues).toHaveLength(1);
+    const v = result.unusedValues[0]!;
+    expect(v.component).toBe("Button");
+    expect(v.prop).toBe("priority");
+    expect(v.typeKind).toBe("literal-union");
+    expect(v.declared).toEqual(["primary", "secondary"]);
+    expect(v.unused).toEqual(["secondary"]);
+    expect(v.hasDynamicCallers).toBe(false);
+    expect(v.hasSpreadCallers).toBe(false);
+  });
+
+  it("number-union: reports unused number values", () => {
+    const result = scanFixture("number-union");
+    expect(result.unusedValues).toHaveLength(1);
+    const v = result.unusedValues[0]!;
+    expect(v.prop).toBe("elevation");
+    expect(v.declared).toEqual([0, 1, 2]);
+    expect(v.unused).toEqual([1, 2]);
+  });
+
+  it("boolean-prop: reports false as unused when callers only pass true", () => {
+    const result = scanFixture("boolean-prop");
+    expect(result.unusedValues).toHaveLength(1);
+    const v = result.unusedValues[0]!;
+    expect(v.prop).toBe("disabled");
+    expect(v.typeKind).toBe("boolean");
+    expect(new Set(v.declared)).toEqual(new Set([false, true]));
+    expect(v.unused).toEqual([false]);
+  });
+
+  it("enum-prop: reports the unused enum value", () => {
+    const result = scanFixture("enum-prop");
+    expect(result.unusedValues).toHaveLength(1);
+    const v = result.unusedValues[0]!;
+    expect(v.prop).toBe("size");
+    expect(v.typeKind).toBe("enum");
+    expect(new Set(v.declared)).toEqual(new Set(["s", "m", "l"]));
+    expect(v.unused).toEqual(["l"]);
+  });
+
+  it("default-value: destructuring default counts as passed", () => {
+    const result = scanFixture("default-value");
+    // priority's two literal values are both covered:
+    //   "primary" by the default, "secondary" by an explicit caller.
+    expect(result.unusedValues).toHaveLength(0);
+  });
+
+  it("dynamic-value: caller expression marks finding as dynamic", () => {
+    const result = scanFixture("dynamic-value");
+    expect(result.unusedValues).toHaveLength(1);
+    const v = result.unusedValues[0]!;
+    expect(v.prop).toBe("tone");
+    expect(v.hasDynamicCallers).toBe(true);
+    // Neither literal was seen by the scanner — both are reported unused.
+    expect(new Set(v.unused)).toEqual(new Set(["info", "warn"]));
+  });
+
+  it("nullable-union: null and undefined are first-class candidates", () => {
+    const result = scanFixture("nullable-union");
+    expect(result.unusedValues).toHaveLength(1);
+    const v = result.unusedValues[0]!;
+    expect(v.prop).toBe("value");
+    expect(new Set(v.declared)).toEqual(new Set([1, null, "example"]));
+    expect(v.unused).toEqual([null]);
+    expect(v.hasUndefinedCandidate).toBe(true);
+    expect(v.hasUnusedUndefined).toBe(true);
+  });
+
+  it("optional-without-default: omission satisfies undefined", () => {
+    const result = scanFixture("optional-without-default");
+    expect(result.unusedValues).toHaveLength(1);
+    const v = result.unusedValues[0]!;
+    expect(v.prop).toBe("tone");
+    expect(v.unused).toEqual(["warn"]);
+    expect(v.hasUndefinedCandidate).toBe(true);
+    expect(v.hasUnusedUndefined).toBe(false);
+  });
+});

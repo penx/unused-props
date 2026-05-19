@@ -4,7 +4,12 @@ import path from "node:path";
 
 import { Command, Option } from "commander";
 
-import { anyFindingHasSpread, formatHuman, formatJson } from "./reporter.js";
+import {
+  anyFindingHasSpread,
+  formatHuman,
+  formatJson,
+  hasUnusedValues,
+} from "./reporter.js";
 import { scan } from "./scanner.js";
 
 interface CliOptions {
@@ -13,6 +18,7 @@ interface CliOptions {
   ignoreCallers: string[];
   jsonOnly: boolean;
   errorOnSpread: boolean;
+  errorOnUnusedValues: boolean;
 }
 
 const DEFAULT_IGNORE_PATTERNS = [
@@ -48,6 +54,11 @@ program
   .option(
     "--error-on-spread",
     "exit with code 2 if any finding has callers using {...spread}",
+    false,
+  )
+  .option(
+    "--error-on-unused-values",
+    "exit non-zero if any prop has unused values (default: log only)",
     false,
   )
   .action((srcDirArg: string, raw: CliOptions) => {
@@ -92,6 +103,9 @@ program
       process.exit(2);
     }
     if (result.findings.length > 0) {
+      process.exit(1);
+    }
+    if (raw.errorOnUnusedValues && hasUnusedValues(result)) {
       process.exit(1);
     }
     process.exit(0);
