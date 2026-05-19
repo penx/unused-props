@@ -1,0 +1,54 @@
+{
+  "name": "unused-props",
+  "version": "0.1.0",
+  "description": "Find React components whose declared props no caller passes",
+  "type": "module",
+  "bin": {
+    "unused-props": "dist/index.js"
+  },
+  "main": "dist/scanner.js",
+  "types": "dist/scanner.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/scanner.js",
+      "types": "./dist/scanner.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "commander": "^12.1.0",
+    "picomatch": "^4.0.2",
+    "ts-morph": "^28.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/picomatch": "^4.0.0",
+    "@types/react": "^19.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  },
+  "keywords": [
+    "react",
+    "typescript",
+    "unused",
+    "props",
+    "lint",
+    "ts-morph"
+  ],
+  "license": "MIT",
+  "packageManager": "pnpm@10.30.2",
+  "engines": {
+    "node": ">=20"
+  }
+}
