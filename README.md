@@ -72,6 +72,7 @@ unused-props <src-dir> [options]
 | `--json-only`                 | `false`                                                             | Suppress human-readable stdout output.                                                                                                 |
 | `--error-on-spread`           | `false`                                                             | Exit with code 2 if any finding has callers using `{...spread}`.                                                                       |
 | `--error-on-unused-values`    | `false`                                                             | Exit non-zero if any value-bearing prop (literal union, boolean, enum) has unused declared values. By default these are informational. |
+| `--error-on-redundant-defaults` | `false`                                                           | Exit non-zero if any prop's destructuring default is never overridden by a real caller. By default these are informational.            |
 
 Exit codes: `0` clean · `1` findings (or `--error-on-unused-values`
 triggered) · `2` invalid args or `--error-on-spread` triggered.
@@ -154,6 +155,29 @@ What counts as "passing" a value:
 By default these findings are informational and don't change the exit
 code. Pass `--error-on-unused-values` to fail the run when any are
 present.
+
+## Redundant prop defaults
+
+Separate from the value-coverage analysis above, the scanner also
+reports destructuring defaults that no real caller ever overrides. For a
+component like:
+
+```tsx
+const Header = ({ prefix = "Hello, ", children }: HeaderProps) =>
+  <h1>{prefix}{children}</h1>;
+```
+
+if every caller either omits `prefix` or passes `prefix="Hello, "`
+explicitly, the default is doing no real work — the prop could be
+removed entirely (or the default dropped).
+
+The analysis only fires when at least one caller actually exercises the
+default (otherwise the prop would just be unused, which is the existing
+unused-props analysis). Findings are skipped if the prop is already
+reported as fully unused.
+
+By default these findings are informational. Pass
+`--error-on-redundant-defaults` to fail the run when any are present.
 
 ## Known limitations
 

@@ -228,3 +228,30 @@ describe("unused values", () => {
     expect(v.hasUnusedUndefined).toBe(false);
   });
 });
+
+describe("redundant defaults", () => {
+  it("redundant-default: flags a default no caller overrides", () => {
+    const result = scanFixture("redundant-default");
+    expect(result.redundantDefaults).toHaveLength(1);
+    const r = result.redundantDefaults[0]!;
+    expect(r.component).toBe("Header");
+    expect(r.prop).toBe("prefix");
+    expect(r.defaultValue).toBe("Hello, ");
+    expect(r.callersOmitting).toBe(1);
+    expect(r.callersPassingDefault).toBe(1);
+    expect(r.totalCallers).toBe(2);
+    expect(r.hasDynamicCallers).toBe(false);
+    expect(r.hasSpreadCallers).toBe(false);
+  });
+
+  it("default-value: does NOT flag a default that has a non-default caller", () => {
+    const result = scanFixture("default-value");
+    // `<Badge priority="secondary" />` overrides the default.
+    expect(result.redundantDefaults).toHaveLength(0);
+  });
+
+  it("basic: no redundant-default findings when no component has a default", () => {
+    const result = scanFixture("basic");
+    expect(result.redundantDefaults).toHaveLength(0);
+  });
+});

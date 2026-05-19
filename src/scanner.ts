@@ -6,6 +6,7 @@ import { Node, Project, Symbol as TsmSymbol, SyntaxKind } from "ts-morph";
 import type {
   Finding,
   LiteralValue,
+  RedundantDefaultFinding,
   ScanOptions,
   ScanResult,
   UnusedProp,
@@ -807,10 +808,94 @@ export function scan(opts: ScanOptions): ScanResult {
     return a.prop.localeCompare(b.prop);
   });
 
+  // ---- Pass 5: detect redundant destructuring defaults ----
+  //
+  // A prop's destructuring default is "redundant" when no real caller ever
+  // overrides it: every caller either omits the prop or passes the default
+  // value explicitly. Suggests the prop could be removed or its default
+  // dropped.
+
+  const redundantDefaults: RedundantDefaultFinding[] = [];
+
+  for (const component of candidates) {
+    const allUsages = usagesByComponent.get(component) ?? [];
+    const consideredUsages = allUsages.filter((u) => !u.isIgnored);
+    if (consideredUsages.length === 0) continue;
+
+    // Skip props that already appear in unused-prop findings — listing
+    // their defaults as redundant would be noise.
+    const componentFinding = findings.find(
+      (f) => f.component === component.name && f.line === component.line,
+    );
+    const fullyUnusedProps = new Set<string>(
+      componentFinding?.unusedProps.map((p) => p.name) ?? [],
+    );
+
+    for (const [propName, defaultValue] of component.defaults) {
+      if (propName === "children") continue;
+      if (defaultValue === undefined) continue;
+      if (fullyUnusedProps.has(propName)) continue;
+
+      let omits = 0;
+      let passesDefault = 0;
+      let passesNonDefault = false;
+      let hasDynamic = false;
+      let hasSpread = false;
+
+      for (const usage of consideredUsages) {
+        if (usage.hasSpread) hasSpread = true;
+        const values = usage.attributes.get(propName);
+        if (values === undefined) {
+          omits++;
+          continue;
+        }
+        let anyMatchesDefault = false;
+        let anyNonDefault = false;
+        for (const v of values) {
+          if (v === DYNAMIC) {
+            hasDynamic = true;
+          } else if (v === defaultValue) {
+            anyMatchesDefault = true;
+          } else {
+            anyNonDefault = true;
+          }
+        }
+        if (anyNonDefault) passesNonDefault = true;
+        else if (anyMatchesDefault) passesDefault++;
+        // (If only DYNAMIC: hasDynamic is set but the caller is not
+        // categorised as default/non-default. We don't claim "all callers
+        // match the default" in that case.)
+      }
+
+      if (passesNonDefault) continue;
+      if (omits + passesDefault === 0) continue;
+
+      redundantDefaults.push({
+        component: component.name,
+        filePath: path.relative(projectRoot, component.filePath),
+        line: component.line,
+        prop: propName,
+        defaultValue: defaultValue as LiteralValue,
+        totalCallers: consideredUsages.length,
+        callersOmitting: omits,
+        callersPassingDefault: passesDefault,
+        hasDynamicCallers: hasDynamic,
+        hasSpreadCallers: hasSpread,
+      });
+    }
+  }
+
+  redundantDefaults.sort((a, b) => {
+    if (a.filePath !== b.filePath) return a.filePath.localeCompare(b.filePath);
+    if (a.line !== b.line) return a.line - b.line;
+    return a.prop.localeCompare(b.prop);
+  });
+
   return {
     componentsScanned: candidates.length,
     findings,
     unusedValues,
+    redundantDefaults,
     options: {
       ignoreCallerPatterns: opts.ignoreCallerPatterns,
     },

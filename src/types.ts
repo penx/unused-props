@@ -73,12 +73,40 @@ export interface UnusedValuesFinding {
   hasSpreadCallers: boolean;
 }
 
+export interface RedundantDefaultFinding {
+  component: string;
+  /** Path relative to `projectRoot`. */
+  filePath: string;
+  line: number;
+  prop: string;
+  /** The literal value the destructuring default provides. */
+  defaultValue: LiteralValue;
+  /** Total real (non-ignored) callers of the component. */
+  totalCallers: number;
+  /** Callers who omit this prop entirely (default kicks in). */
+  callersOmitting: number;
+  /**
+   * Callers who pass this prop but with a value equal to the default
+   * (redundant — the default would produce the same result).
+   */
+  callersPassingDefault: number;
+  /** Any real caller passed an unresolvable expression for this prop. */
+  hasDynamicCallers: boolean;
+  /** Any real caller used {...spread} on this component. */
+  hasSpreadCallers: boolean;
+}
+
 export interface ScanResult {
   /** Number of components inspected (had at least one own prop). */
   componentsScanned: number;
   findings: Finding[];
   /** Per-prop findings for value-bearing prop types with unused values. */
   unusedValues: UnusedValuesFinding[];
+  /**
+   * Per-prop findings for destructuring defaults that no real caller overrides
+   * (every caller omits the prop or passes its default value).
+   */
+  redundantDefaults: RedundantDefaultFinding[];
   /** Echo of the relevant options, useful for serialising into reports. */
   options: {
     ignoreCallerPatterns: string[];

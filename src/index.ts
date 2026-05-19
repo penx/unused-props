@@ -8,6 +8,7 @@ import {
   anyFindingHasSpread,
   formatHuman,
   formatJson,
+  hasRedundantDefaults,
   hasUnusedValues,
 } from "./reporter.js";
 import { scan } from "./scanner.js";
@@ -19,6 +20,7 @@ interface CliOptions {
   jsonOnly: boolean;
   errorOnSpread: boolean;
   errorOnUnusedValues: boolean;
+  errorOnRedundantDefaults: boolean;
 }
 
 const DEFAULT_IGNORE_PATTERNS = [
@@ -59,6 +61,11 @@ program
   .option(
     "--error-on-unused-values",
     "exit non-zero if any prop has unused values (default: log only)",
+    false,
+  )
+  .option(
+    "--error-on-redundant-defaults",
+    "exit non-zero if any prop has a redundant default value (default: log only)",
     false,
   )
   .action((srcDirArg: string, raw: CliOptions) => {
@@ -106,6 +113,9 @@ program
       process.exit(1);
     }
     if (raw.errorOnUnusedValues && hasUnusedValues(result)) {
+      process.exit(1);
+    }
+    if (raw.errorOnRedundantDefaults && hasRedundantDefaults(result)) {
       process.exit(1);
     }
     process.exit(0);

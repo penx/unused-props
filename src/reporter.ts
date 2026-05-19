@@ -1,6 +1,7 @@
 import type {
   Finding,
   LiteralValue,
+  RedundantDefaultFinding,
   ScanResult,
   UnusedValuesFinding,
 } from "./types.js";
@@ -13,6 +14,9 @@ export function formatJson(result: ScanResult): string {
   const componentsWithUnusedValues = new Set(
     result.unusedValues.map((u) => `${u.filePath}:${u.line}`),
   ).size;
+  const componentsWithRedundantDefaults = new Set(
+    result.redundantDefaults.map((r) => `${r.filePath}:${r.line}`),
+  ).size;
   return JSON.stringify(
     {
       generatedAt: new Date().toISOString(),
@@ -20,8 +24,10 @@ export function formatJson(result: ScanResult): string {
       componentsScanned: result.componentsScanned,
       componentsWithUnusedProps: result.findings.length,
       componentsWithUnusedValues,
+      componentsWithRedundantDefaults,
       findings: result.findings,
       unusedValues: result.unusedValues,
+      redundantDefaults: result.redundantDefaults,
     },
     null,
     2,
@@ -87,6 +93,28 @@ export function formatHuman(result: ScanResult, ctx: ReportContext): string {
     }
   }
 
+  if (result.redundantDefaults.length > 0) {
+    lines.push("");
+    lines.push("Redundant prop defaults (informational by default):");
+    lines.push("");
+    for (const r of result.redundantDefaults) {
+      lines.push(`${r.filePath}:${r.line}  ${r.component}`);
+      lines.push(`  prop "${r.prop}": default ${formatValue(r.defaultValue)}`);
+      lines.push(`    ${describeRedundantDefault(r)}`);
+      if (r.hasDynamicCallers) {
+        lines.push(
+          `    Warning: caller(s) pass dynamic expressions — the default may be overridden in ways we can't detect.`,
+        );
+      }
+      if (r.hasSpreadCallers) {
+        lines.push(
+          `    Warning: caller(s) use {...spread} — the default may be overridden via the spread.`,
+        );
+      }
+      lines.push("");
+    }
+  }
+
   if (ctx.reportPath) {
     lines.push(`Full JSON report: ${ctx.reportPath}`);
   }
@@ -114,6 +142,15 @@ function formatValueList(values: LiteralValue[], includeUndefined: boolean): str
   return parts.join(", ");
 }
 
+function describeRedundantDefault(r: RedundantDefaultFinding): string {
+  const parts: string[] = [`${r.totalCallers} caller(s)`];
+  if (r.callersOmitting > 0) parts.push(`${r.callersOmitting} omit`);
+  if (r.callersPassingDefault > 0) {
+    parts.push(`${r.callersPassingDefault} pass the default explicitly`);
+  }
+  return parts.join(", ") + ". Consider removing the prop or its default.";
+}
+
 export function anyFindingHasSpread(result: ScanResult): boolean {
   return result.findings.some((f) => f.spreadCallers > 0);
 }
@@ -122,4 +159,8 @@ export function hasUnusedValues(result: ScanResult): boolean {
   return result.unusedValues.length > 0;
 }
 
-export type { UnusedValuesFinding };
+export function hasRedundantDefaults(result: ScanResult): boolean {
+  return result.redundantDefaults.length > 0;
+}
+
+export type { RedundantDefaultFinding, UnusedValuesFinding };

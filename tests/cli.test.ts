@@ -103,4 +103,15 @@ describe("cli", () => {
     const res = runCli("string-union", ["--error-on-unused-values"]);
     expect(res.status).toBe(1);
   });
+
+  it("--error-on-redundant-defaults escalates exit code to 1", () => {
+    const res = runCli("redundant-default", ["--error-on-redundant-defaults"]);
+    expect(res.status).toBe(1);
+  });
+
+  it("redundant defaults are reported but do not change exit code by default", () => {
+    const res = runCli("redundant-default");
+    expect(res.status).toBe(0);
+    expect(res.report!.componentsWithRedundantDefaults).toBe(1);
+  });
 });
